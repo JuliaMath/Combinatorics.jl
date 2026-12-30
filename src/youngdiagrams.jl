@@ -47,8 +47,8 @@ function isrimhook(ξ::SkewDiagram)
     μ = ξ.μ
     m, n = length(λ), length(μ)
     n > m && error("Cannot construct skew diagram")
+    m == 0 && return false
     #Construct matrix representation of diagram
-    #XXX This is a horribly inefficient way of checking condition 1!
     l = maximum(λ.x)
     youngdiagram = zeros(Int, m, l)
     for i = 1:n
@@ -57,28 +57,23 @@ function isrimhook(ξ::SkewDiagram)
     for i = n+1:m
         youngdiagram[i, 1:λ[i]] .= 1
     end
-    #Condition 1. Must be edgewise connected
-    youngdiagramList = Any[]
-    for i = 1:m
-        for j = 1:l
-            if youngdiagram[i, j] == 1
-                push!(youngdiagramList, (i, j))
+    #Condition 1. Must be nonempty and edgewise connected
+    cells = [(i, j) for i = 1:m for j = 1:l if youngdiagram[i, j] == 1]
+    isempty(cells) && return false
+    visited = Set{Tuple{Int,Int}}()
+    stack = [first(cells)]
+    while !isempty(stack)
+        i, j = pop!(stack)
+        (i, j) in visited && continue
+        push!(visited, (i, j))
+        for (ip, jp) in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1))
+            if 1 <= ip <= m && 1 <= jp <= l && youngdiagram[ip, jp] == 1 &&
+               (ip, jp) ∉ visited
+                push!(stack, (ip, jp))
             end
         end
     end
-    for k = 1:length(youngdiagramList)
-        i, j = youngdiagramList[k]
-        numNeighbors = 0
-        for kp = 1:length(youngdiagramList)
-            ip, jp = youngdiagramList[kp]
-            if abs(i-ip) + abs(j-jp) == 1
-                numNeighbors += 1
-            end
-        end
-        if numNeighbors == 0 #Found a cell with no adjacent neighbors
-            return false
-        end
-    end
+    length(visited) == length(cells) || return false
     #Condition 2. Must not contain 2x2 square of cells
     for i = 1:m-1
         for j = 1:l-1
